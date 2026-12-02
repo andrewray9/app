@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video to GIF</title>
+<style>
+  :root{
+    --bg:#f5f5f2;--panel:#ffffff;--text:#1d1d1b;--muted:#6b6b66;--border:#dcdcd5;--accent:#2f5bea;--accent-text:#fff;--danger:#d23b3b;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{--bg:#161616;--panel:#212121;--text:#ececea;--muted:#9a9a94;--border:#3a3a38;--accent:#6c8cff;--accent-text:#101010;--danger:#ff7a7a;}
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);}
+  header{padding:12px 20px;border-bottom:1px solid var(--border);background:var(--panel);display:flex;align-items:center;gap:16px}
+  header h1{margin:0;font-size:18px;font-weight:600}
+  header a{color:var(--accent);text-decoration:none;font-size:14px;font-weight:600}
+  .app{display:grid;grid-template-columns:330px 1fr;gap:16px;padding:16px;max-width:1300px;margin:0 auto}
+  @media (max-width:860px){.app{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px;align-self:start}
+  .panel h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:18px 0 8px;font-weight:600}
+  .panel h2:first-child{margin-top:0}
+  label{display:block;font-size:13px;margin:10px 0 4px}
+  input[type=text],select,input[type=number]{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font-size:14px}
+  input[type=range]{width:100%}
+  input[type=color]{width:100%;height:36px;border:1px solid var(--border);border-radius:8px;background:var(--bg);padding:2px}
+  .row{display:flex;gap:8px}
+  .row>*{flex:1;min-width:0}
+  .drop{border:2px dashed var(--border);border-radius:10px;padding:18px;text-align:center;font-size:13px;color:var(--muted);cursor:pointer;transition:.15s}
+  .drop.over{border-color:var(--accent);color:var(--accent)}
+  .drop strong{display:block;color:var(--text);margin-bottom:2px}
+  button,.btnlink{font:inherit;font-size:14px;padding:9px 14px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);cursor:pointer;text-decoration:none;display:inline-block}
+  button.primary,.btnlink.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent);font-weight:600}
+  button.danger{background:var(--danger);color:#fff;border-color:var(--danger)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .tabs{display:flex;gap:6px}
+  .tabs button{flex:1}
+  .tabs button.active{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+  .stage-wrap{display:flex;flex-direction:column;gap:12px;min-width:0}
+  .stage{position:relative;background:
+    repeating-conic-gradient(#8881 0% 25%, transparent 0% 50%) 50%/20px 20px;
+    border:1px solid var(--border);border-radius:12px;min-height:320px;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:12px}
+  .stage .empty{color:var(--muted);font-size:14px}
+  .canvas-box{position:relative;line-height:0;max-width:100%}
+  canvas{max-width:100%;max-height:70vh;width:auto;height:auto;display:block;touch-action:none}
+  .hint{font-size:12px;color:var(--muted)}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .wm-thumb{display:none;margin-top:8px;max-height:60px;max-width:100%;border:1px solid var(--border);border-radius:6px;background:repeating-conic-gradient(#8883 0% 25%, transparent 0% 50%) 50%/10px 10px}
+  .check{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:10px}
+  .check label{margin:0}
+  .val{float:right;color:var(--muted)}
+  .hidden{display:none !important}
+  .offscreen{position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
+  .vbar{display:flex;align-items:center;gap:10px}
+  .vbar input[type=range]{flex:1}
+  .vbar .time{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .progress{height:8px;border-radius:99px;background:var(--border);overflow:hidden}
+  .progress>div{height:100%;width:0;background:var(--accent);transition:width .1s}
+  .note{font-size:12px;color:var(--muted);margin-top:6px}
+  .result{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+  .result img{max-width:100%;max-height:60vh;align-self:flex-start;border-radius:8px;border:1px solid var(--border)}
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html">← Home</a>
+  <h1>Video to GIF</h1>
+</header>
+
+<div class="app">
+  <aside class="panel">
+    <h2>1 · Video</h2>
+    <div class="drop" id="videoDrop">
+      <strong>Drop a video here</strong>MP4, WebM, MOV — or click to browse
+    </div>
+    <input type="file" id="videoInput" accept="video/*" class="hidden">
+
+    <h2>GIF settings</h2>
+    <div class="row">
+      <div>
+        <label for="gifStart">Start (sec)</label>
+        <input type="number" id="gifStart" min="0" step="0.1" value="0">
+      </div>
+      <div>
+        <label for="gifEnd">End (sec)</label>
+        <input type="number" id="gifEnd" min="0" step="0.1" value="3">
+      </div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="setStart" type="button">Start = here</button>
+      <button id="setEnd" type="button">End = here</button>
+    </div>
+    <div class="row">
+      <div>
+        <label for="gifFps">Frame rate</label>
+        <select id="gifFps">
+          <option value="5">5 fps</option>
+          <option value="8">8 fps</option>
+          <option value="10">10 fps</option>
+          <option value="12" selected>12 fps</option>
+          <option value="15">15 fps</option>
+          <option value="20">20 fps</option>
+          <option value="25">25 fps</option>
+        </select>
+      </div>
+      <div>
+        <label for="gifSpeed">Speed</label>
+        <select id="gifSpeed">
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="1.5">1.5×</option>
+          <option value="2">2×</option>
+          <option value="3">3×</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label for="gifWidth">Width</label>
+        <select id="gifWidth">
+          <option value="240">240 px</option>
+          <option value="320">320 px</option>
+          <option value="480" selected>480 px</option>
+          <option value="640">640 px</option>
+          <option value="800">800 px</option>
+          <option value="1024">1024 px</option>
+          <option value="orig">Original</option>
+        </select>
+      </div>
+      <div>
+        <label for="gifColors">Colors</label>
+        <select id="gifColors">
+          <option value="256" selected>256</option>
+          <option value="128">128</option>
+          <option value="64">64</option>
+          <option value="32">32</option>
+          <option value="16">16</option>
+        </select>
+      </div>
+    </div>
+    <div class="check"><input type="checkbox" id="gifDither" checked><label for="gifDither">Dither (smoother gradients)</label></div>
+    <div class="check"><input type="checkbox" id="gifLoop" checked><label for="gifLoop">Loop forever</label></div>
+    <div class="note" id="gifEstimate">Upload a video to see an estimate.</div>
+
+    <h2>2 · Watermark</h2>
+    <div class="tabs">
+      <button id="tabText" class="active">Text</button>
+      <button id="tabImage">Image / Logo</button>
+    </div>
+
+    <div id="textOpts">
+      <label for="wmText">Text</label>
+      <input type="text" id="wmText" value="© Your Name">
+      <div class="row">
+        <div>
+          <label for="wmFont">Font</label>
+          <select id="wmFont">
+            <option>Arial</option>
+            <option>Helvetica</option>
+            <option>Georgia</option>
+            <option>Times New Roman</option>
+            <option>Courier New</option>
+            <option>Verdana</option>
+            <option>Impact</option>
+            <option>Trebuchet MS</option>
+            <option>Brush Script MT</option>
+          </select>
+        </div>
+        <div>
+          <label for="wmColor">Color</label>
+          <input type="color" id="wmColor" value="#ffffff">
+        </div>
+      </div>
+      <div class="check"><input type="checkbox" id="wmBold" checked><label for="wmBold">Bold</label>
+        <input type="checkbox" id="wmShadow" checked style="margin-left:12px"><label for="wmShadow">Shadow</label></div>
+    </div>
+
+    <div id="imageOpts" class="hidden">
+      <div class="drop" id="wmDrop" style="margin-top:10px">
+        <strong>Drop a watermark image</strong>PNG with transparency works best
+      </div>
+      <input type="file" id="wmInput" accept="image/*" class="hidden">
+      <img class="wm-thumb" id="wmThumb" alt="">
+    </div>
+
+    <h2>3 · Adjust</h2>
+    <label for="wmSize">Size <span class="val" id="sizeVal">25%</span></label>
+    <input type="range" id="wmSize" min="3" max="100" value="25">
+    <label for="wmOpacity">Opacity <span class="val" id="opVal">70%</span></label>
+    <input type="range" id="wmOpacity" min="5" max="100" value="70">
+    <label for="wmRotate">Rotation <span class="val" id="rotVal">0°</span></label>
+    <input type="range" id="wmRotate" min="-180" max="180" value="0">
+
+    <div class="check"><input type="checkbox" id="wmTile"><label for="wmTile">Tile across entire frame</label></div>
+    <div id="tileOpts" class="hidden">
+      <label for="wmGap">Tile spacing <span class="val" id="gapVal">40%</span></label>
+      <input type="range" id="wmGap" min="0" max="200" value="40">
+    </div>
+
+    <h2>Quick position</h2>
+    <div class="row">
+      <button data-pos="tl">↖</button><button data-pos="tc">↑</button><button data-pos="tr">↗</button>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button data-pos="cl">←</button><button data-pos="cc">●</button><button data-pos="cr">→</button>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button data-pos="bl">↙</button><button data-pos="bc">↓</button><button data-pos="br">↘</button>
+    </div>
+  </aside>
+
+  <main class="stage-wrap">
+    <div class="stage" id="stage">
+      <div class="empty" id="empty">Upload a video to get started</div>
+      <div class="canvas-box hidden" id="canvasBox"><canvas id="cv"></canvas></div>
+    </div>
+
+    <div class="vbar">
+      <button id="playBtn" disabled>▶ Play</button>
+      <input type="range" id="scrub" min="0" max="1" step="0.01" value="0" disabled>
+      <span class="time" id="timeLbl">0.00 / 0.00</span>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div class="actions">
+        <button class="primary" id="makeGif" disabled>Create GIF</button>
+        <button id="resetV" disabled>Reset position</button>
+        <span class="hint" id="gifStatus"></span>
+      </div>
+      <div class="progress hidden" id="progWrap"><div id="bar"></div></div>
+      <div class="result hidden" id="result">
+        <img id="gifOut" alt="Generated GIF">
+        <div class="actions">
+          <a id="gifDl" class="btnlink primary" download="watermarked.gif">Download GIF</a>
+          <span class="hint" id="gifInfo"></span>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<video id="vid" class="offscreen" muted playsinline preload="auto"></video>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const video = $('vid');
+  const MAX_FRAMES = 600;
+
+  let wmType = 'text';
+  let wmImg = null;
+  let vidURL = null, vidReady = false, vidMeta = { w: 0, h: 0, dur: 0 };
+  let pos = { x: 0.8, y: 0.88 };
+  let dragging = false, dragOff = { x: 0, y: 0 }, lastBox = null, hoverBox = false;
+  let playing = false, encoding = false, cancelFlag = false, gifURL = null;
+
+  const mctx = document.createElement('canvas').getContext('2d');
+
+  const state = () => ({
+    text: $('wmText').value || ' ',
+    font: $('wmFont').value,
+    color: $('wmColor').value,
+    bold: $('wmBold').checked,
+    shadow: $('wmShadow').checked,
+    size: +$('wmSize').value / 100,
+    opacity: +$('wmOpacity').value / 100,
+    rotate: +$('wmRotate').value * Math.PI / 180,
+    tile: $('wmTile').checked,
+    gap: +$('wmGap').value / 100
+  });
+
+  /* ---------- Watermark drawing (resolution independent) ---------- */
+  function wmDims(s, W) {
+    const base = W * s.size;
+    if (wmType === 'image' && wmImg) return { w: base, h: base * wmImg.height / wmImg.width };
+    mctx.font = `${s.bold ? 'bold ' : ''}100px "${s.font}"`;
+    const m = mctx.measureText(s.text);
+    const fontPx = 100 * base / Math.max(1, m.width);
+    return { w: base, h: fontPx, fontPx };
+  }
+
+  function drawMark(c, s, cx, cy, d) {
+    c.save();
+    c.globalAlpha = s.opacity;
+    c.translate(cx, cy);
+    c.rotate(s.rotate);
+    if (wmType === 'image' && wmImg) {
+      c.drawImage(wmImg, -d.w / 2, -d.h / 2, d.w, d.h);
+    } else {
+      c.font = `${s.bold ? 'bold ' : ''}${d.fontPx}px "${s.font}"`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      if (s.shadow) {
+        c.shadowColor = 'rgba(0,0,0,.55)';
+        c.shadowBlur = d.fontPx * 0.12;
+        c.shadowOffsetX = d.fontPx * 0.03;
+        c.shadowOffsetY = d.fontPx * 0.03;
+      }
+      c.fillStyle = s.color;
+      c.fillText(s.text, 0, 0);
+    }
+    c.restore();
+  }
+
+  function drawWatermark(c, W, H, s, preview) {
+    if (preview) lastBox = null;
+    if (wmType === 'image' && !wmImg) return;
+    const d = wmDims(s, W);
+    if (s.tile) {
+      const stepX = Math.max(4, d.w * (1 + s.gap));
+      const stepY = Math.max(4, d.h * (1 + s.gap) * (wmType === 'text' ? 1.6 : 1));
+      const diag = Math.hypot(W, H);
+      c.save();
+      c.translate(W / 2, H / 2);
+      let row = 0;
+      for (let y = -diag / 2; y <= diag / 2; y += stepY, row++) {
+        for (let x = -diag / 2 + (row % 2 ? stepX / 2 : 0); x <= diag / 2; x += stepX) {
+          drawMark(c, s, x, y, d);
+        }
+      }
+      c.restore();
+    } else {
+      const cx = pos.x * W, cy = pos.y * H;
+      drawMark(c, s, cx, cy, d);
+      if (preview) {
+        lastBox = { cx, cy, w: d.w, h: d.h, rot: s.rotate };
+        if (dragging || hoverBox) {
+          c.save();
+          c.translate(cx, cy); c.rotate(s.rotate);
+          c.strokeStyle = '#2f9bff'; c.lineWidth = Math.max(1.5, W / 600);
+          c.setLineDash([8, 6]);
+          c.strokeRect(-d.w / 2 - 6, -d.h / 2 - 6, d.w + 12, d.h + 12);
+          c.restore();
+        }
+      }
+    }
+  }
+
+  function buildLayer(W, H, s) {
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    drawWatermark(c.getContext('2d'), W, H, s, false);
+    return c;
+  }
+
+  /* ---------- Preview rendering ---------- */
+  function outDims() {
+    const vw = vidMeta.w || 1, vh = vidMeta.h || 1;
+    const sel = $('gifWidth').value;
+    const W = sel === 'orig' ? vw : Math.min(+sel, vw);
+    return { W, H: Math.max(1, Math.round(W * vh / vw)) };
+  }
+
+  function render() {
+    if (!vidReady) return;
+    const { W, H } = outDims();
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    ctx.drawImage(video, 0, 0, W, H);
+    drawWatermark(ctx, cv.width, cv.height, state(), true);
+  }
+
+  function updateStage() {
+    $('empty').classList.toggle('hidden', vidReady);
+    $('canvasBox').classList.toggle('hidden', !vidReady);
+    ['makeGif', 'resetV', 'playBtn', 'scrub'].forEach(i => $(i).disabled = !vidReady);
+  }
+
+  /* ---------- File loading ---------- */
+  function loadWm(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    const img = new Image();
+    img.onload = () => {
+      wmImg = img;
+      $('wmThumb').src = img.src; $('wmThumb').style.display = 'block';
+      render();
+    };
+    img.src = URL.createObjectURL(file);
+  }
+  function loadVideo(file) {
+    if (!file || !file.type.startsWith('video/')) return;
+    stopPlay();
+    if (vidURL) URL.revokeObjectURL(vidURL);
+    vidReady = false;
+    updateStage();
+    $('result').classList.add('hidden');
+    $('gifStatus').textContent = '';
+    vidURL = URL.createObjectURL(file);
+    video.src = vidURL;
+    video.load();
+  }
+
+  video.addEventListener('loadedmetadata', () => {
+    const dur = isFinite(video.duration) ? video.duration : 0;
+    vidMeta = { w: video.videoWidth, h: video.videoHeight, dur };
+    $('scrub').max = dur;
+    $('gifStart').value = 0;
+    $('gifEnd').value = Math.min(dur, 3).toFixed(2);
+    $('gifWidth').value = vidMeta.w >= 480 ? '480' : 'orig';
+    try { video.currentTime = Math.min(0.001, dur); } catch (e) {}
+  });
+  video.addEventListener('loadeddata', () => {
+    vidReady = true;
+    updateStage(); updateEstimate(); updateScrub(); render();
+  });
+  video.addEventListener('seeked', () => { if (vidReady) { render(); updateScrub(); } });
+  video.addEventListener('error', () => {
+    $('gifStatus').textContent = 'This video could not be loaded. Try an MP4 or WebM file.';
+  });
+
+  function setupDrop(zone, input, handler) {
+    zone.addEventListener('click', () => input.click());
+    input.addEventListener('change', () => { handler(input.files[0]); input.value = ''; });
+    ['dragenter', 'dragover'].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.add('over'); }));
+    ['dragleave', 'drop'].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.remove('over'); }));
+    zone.addEventListener('drop', ev => handler(ev.dataTransfer.files[0]));
+  }
+  setupDrop($('videoDrop'), $('videoInput'), loadVideo);
+  setupDrop($('wmDrop'), $('wmInput'), loadWm);
+
+  const stage = $('stage');
+  stage.addEventListener('dragover', e => e.preventDefault());
+  stage.addEventListener('drop', e => {
+    e.preventDefault();
+    if (e.dataTransfer.files[0]) loadVideo(e.dataTransfer.files[0]);
+  });
+
+  /* ---------- Watermark controls ---------- */
+  function setWmType(t) {
+    wmType = t;
+    $('tabText').classList.toggle('active', t === 'text');
+    $('tabImage').classList.toggle('active', t === 'image');
+    $('textOpts').classList.toggle('hidden', t !== 'text');
+    $('imageOpts').classList.toggle('hidden', t !== 'image');
+    render();
+  }
+  $('tabText').onclick = () => setWmType('text');
+  $('tabImage').onclick = () => setWmType('image');
+
+  const labels = {
+    wmSize: ['sizeVal', v => v + '%'], wmOpacity: ['opVal', v => v + '%'],
+    wmRotate: ['rotVal', v => v + '°'], wmGap: ['gapVal', v => v + '%']
+  };
+  ['wmText', 'wmFont', 'wmColor', 'wmBold', 'wmShadow', 'wmSize', 'wmOpacity', 'wmRotate', 'wmTile', 'wmGap'].forEach(id => {
+    $(id).addEventListener('input', () => {
+      if (labels[id]) $(labels[id][0]).textContent = labels[id][1]($(id).value);
+      if (id === 'wmTile') $('tileOpts').classList.toggle('hidden', !$('wmTile').checked);
+      render();
+    });
+  });
+
+  const posMap = { l: 0.12, c: 0.5, r: 0.88, t: 0.12, b: 0.88 };
+  document.querySelectorAll('[data-pos]').forEach(b => b.onclick = () => {
+    const [v, h] = b.dataset.pos;
+    pos = { x: posMap[h], y: posMap[v] };
+    $('wmTile').checked = false; $('tileOpts').classList.add('hidden');
+    render();
+  });
+  $('resetV').onclick = () => { pos = { x: 0.8, y: 0.88 }; render(); };
+
+  /* ---------- Dragging the watermark ---------- */
+  function toCanvas(e) {
+    const r = cv.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height };
+  }
+  function hit(p) {
+    if (!lastBox) return false;
+    const dx = p.x - lastBox.cx, dy = p.y - lastBox.cy;
+    const cos = Math.cos(-lastBox.rot), sin = Math.sin(-lastBox.rot);
+    const lx = dx * cos - dy * sin, ly = dx * sin + dy * cos;
+    const pad = Math.max(10, cv.width / 80);
+    return Math.abs(lx) <= lastBox.w / 2 + pad && Math.abs(ly) <= lastBox.h / 2 + pad;
+  }
+  cv.addEventListener('pointerdown', e => {
+    if (!vidReady) return;
+    const p = toCanvas(e);
+    if (lastBox && hit(p)) {
+      dragging = true;
+      dragOff = { x: p.x - lastBox.cx, y: p.y - lastBox.cy };
+    } else if (lastBox) {
+      pos = { x: p.x / cv.width, y: p.y / cv.height };
+      dragging = true; dragOff = { x: 0, y: 0 };
+    }
+    if (dragging) { cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; render(); }
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!vidReady) return;
+    const p = toCanvas(e);
+    if (dragging) {
+      pos.x = Math.min(1, Math.max(0, (p.x - dragOff.x) / cv.width));
+      pos.y = Math.min(1, Math.max(0, (p.y - dragOff.y) / cv.height));
+      render();
+    } else {
+      const h = !!(lastBox && hit(p));
+      cv.style.cursor = lastBox ? (h ? 'grab' : 'crosshair') : 'default';
+      if (h !== hoverBox) { hoverBox = h; render(); }
+    }
+  });
+  const endDrag = () => { if (dragging) { dragging = false; cv.style.cursor = 'grab'; render(); } };
+  cv.addEventListener('pointerup', endDrag);
+  cv.addEventListener('pointercancel', endDrag);
+  cv.addEventListener('pointerleave', () => { if (hoverBox) { hoverBox = false; render(); } });
+
+  cv.addEventListener('wheel', e => {
+    if (!vidReady) return;
+    e.preventDefault();
+    const sl = $('wmSize');
+    sl.value = Math.min(100, Math.max(3, +sl.value + (e.deltaY < 0 ? 2 : -2)));
+    sl.dispatchEvent(new Event('input'));
+  }, { passive: false });
+
+  /* ---------- Video controls ---------- */
+  const fmt = t => (isFinite(t) ? t : 0).toFixed(2);
+  function updateScrub() {
+    $('scrub').value = video.currentTime;
+    $('timeLbl').textContent = fmt(video.currentTime) + ' / ' + fmt(vidMeta.dur);
+  }
+  function frameCount() {
+    const fps = +$('gifFps').value, speed = +$('gifSpeed').value;
+    const span = Math.max(0, +$('gifEnd').value - +$('gifStart').value);
+    return Math.max(1, Math.floor(span * fps / speed));
+  }
+  function updateEstimate() {
+    if (!vidReady) return;
+    const n = frameCount(), { W, H } = outDims();
+    const capped = n > MAX_FRAMES;
+    $('gifEstimate').textContent = `≈ ${Math.min(n, MAX_FRAMES)} frames · ${W}×${H}px` +
+      (capped ? ` (capped at ${MAX_FRAMES} — shorten the clip or lower the frame rate)` : '');
+  }
+  function clampRange(changed) {
+    const dur = vidMeta.dur;
+    let s = Math.max(0, Math.min(+$('gifStart').value || 0, dur));
+    let e = Math.max(0, Math.min(+$('gifEnd').value || 0, dur));
+    if (e <= s) { if (changed === 'start') e = Math.min(dur, s + 0.1); else s = Math.max(0, e - 0.1); }
+    $('gifStart').value = +s.toFixed(2);
+    $('gifEnd').value = +e.toFixed(2);
+    updateEstimate();
+  }
+  $('gifStart').addEventListener('change', () => clampRange('start'));
+  $('gifEnd').addEventListener('change', () => clampRange('end'));
+  ['gifFps', 'gifSpeed'].forEach(id => $(id).addEventListener('change', updateEstimate));
+  $('gifWidth').addEventListener('change', () => { updateEstimate(); render(); });
+  $('setStart').onclick = () => { $('gifStart').value = +video.currentTime.toFixed(2); clampRange('start'); };
+  $('setEnd').onclick = () => { $('gifEnd').value = +video.currentTime.toFixed(2); clampRange('end'); };
+
+  $('scrub').addEventListener('input', () => {
+    stopPlay();
+    video.currentTime = +$('scrub').value;
+  });
+
+  function stopPlay() {
+    if (!playing) return;
+    playing = false;
+    video.pause();
+    $('playBtn').textContent = '▶ Play';
+  }
+  function tick() {
+    if (!playing) return;
+    const s = +$('gifStart').value, e = +$('gifEnd').value;
+    if (video.currentTime >= e || video.ended) video.currentTime = s;
+    render(); updateScrub();
+    requestAnimationFrame(tick);
+  }
+  $('playBtn').onclick = () => {
+    if (!vidReady) return;
+    if (playing) { stopPlay(); return; }
+    const s = +$('gifStart').value, e = +$('gifEnd').value;
+    if (video.currentTime < s || video.currentTime >= e) video.currentTime = s;
+    video.play().then(() => {
+      playing = true;
+      $('playBtn').textContent = '⏸ Pause';
+      requestAnimationFrame(tick);
+    }).catch(() => {});
+  };
+
+  /* ---------- GIF encoding ---------- */
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v / 16 - 0.5) * 14);
+
+  function makeBox(bs, hist) {
+    let rmin = 31, rmax = 0, gmin = 31, gmax = 0, bmin = 31, bmax = 0, pop = 0;
+    for (const b of bs) {
+      const r = b >> 10, g = (b >> 5) & 31, bl = b & 31;
+      if (r < rmin) rmin = r; if (r > rmax) rmax = r;
+      if (g < gmin) gmin = g; if (g > gmax) gmax = g;
+      if (bl < bmin) bmin = bl; if (bl > bmax) bmax = bl;
+      pop += hist[b];
+    }
+    const rr = rmax - rmin, gg = gmax - gmin, bb = bmax - bmin;
+    const range = Math.max(rr, gg, bb);
+    return { bs, pop, range, ch: range === rr ? 0 : (range === gg ? 1 : 2) };
+  }
+
+  function quantize(data, W, H, maxColors, dither) {
+    const n = W * H;
+    const hist = new Uint32Array(32768);
+    for (let i = 0, o = 0; i < n; i++, o += 4) {
+      hist[((data[o] >> 3) << 10) | ((data[o + 1] >> 3) << 5) | (data[o + 2] >> 3)]++;
+    }
+    const bins = [];
+    for (let i = 0; i < 32768; i++) if (hist[i]) bins.push(i);
+
+    const boxes = [makeBox(bins, hist)];
+    while (boxes.length < maxColors) {
+      let bi = -1, best = -1;
+      for (let i = 0; i < boxes.length; i++) {
+        const b = boxes[i];
+        if (b.bs.length > 1) {
+          const sc = b.pop * (b.range + 1);
+          if (sc > best) { best = sc; bi = i; }
+        }
+      }
+      if (bi < 0) break;
+      const b = boxes[bi];
+      const key = b.ch === 0 ? (x => x >> 10) : b.ch === 1 ? (x => (x >> 5) & 31) : (x => x & 31);
+      b.bs.sort((x, y) => key(x) - key(y));
+      const half = b.pop / 2;
+      let cum = 0, idx = 0;
+      for (; idx < b.bs.length - 1; idx++) {
+        cum += hist[b.bs[idx]];
+        if (cum >= half) break;
+      }
+      idx = Math.min(idx, b.bs.length - 2);
+      boxes.splice(bi, 1, makeBox(b.bs.slice(0, idx + 1), hist), makeBox(b.bs.slice(idx + 1), hist));
+    }
+
+    const colors = boxes.map(b => {
+      let r = 0, g = 0, bl = 0, p = 0;
+      for (const bin of b.bs) {
+        const c = hist[bin];
+        r += (((bin >> 10) << 3) | 4) * c;
+        g += ((((bin >> 5) & 31) << 3) | 4) * c;
+        bl += (((bin & 31) << 3) | 4) * c;
+        p += c;
+      }
+      return [Math.round(r / p), Math.round(g / p), Math.round(bl / p)];
+    });
+
+    let k = 1;
+    while ((1 << k) < colors.length) k++;
+    const size = 1 << k;
+    const pal = new Uint8Array(size * 3);
+    colors.forEach((c, i) => { pal[i * 3] = c[0]; pal[i * 3 + 1] = c[1]; pal[i * 3 + 2] = c[2]; });
+
+    const map = new Int16Array(32768).fill(-1);
+    const nearest = bin => {
+      const r = ((bin >> 10) << 3) | 4, g = (((bin >> 5) & 31) << 3) | 4, b = ((bin & 31) << 3) | 4;
+      let best = 0, bd = Infinity;
+      for (let i = 0; i < colors.length; i++) {
+        const c = colors[i];
+        const dr = c[0] - r, dg = c[1] - g, db = c[2] - b;
+        const d = dr * dr * 2 + dg * dg * 4 + db * db * 3;
+        if (d < bd) { bd = d; best = i; if (d === 0) break; }
+      }
+      return best;
+    };
+
+    const out = new Uint8Array(n);
+    for (let y = 0, i = 0; y < H; y++) {
+      for (let x = 0; x < W; x++, i++) {
+        const o = i * 4;
+        let r = data[o], g = data[o + 1], b = data[o + 2];
+        if (dither) {
+          const t = BAYER[((y & 3) << 2) | (x & 3)];
+          r += t; g += t; b += t;
+          r = r < 0 ? 0 : r > 255 ? 255 : r;
+          g = g < 0 ? 0 : g > 255 ? 255 : g;
+          b = b < 0 ? 0 : b > 255 ? 255 : b;
+        }
+        const bin = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+        let m = map[bin];
+        if (m < 0) m = map[bin] = nearest(bin);
+        out[i] = m;
+      }
+    }
+    return { indices: out, pal, k };
+  }
+
+  function lzwEncode(minSize, px) {
+    const clear = 1 << minSize, eoi = clear + 1;
+    let codeSize = minSize + 1, next = eoi + 1;
+    let dict = new Map();
+    const out = [];
+    let cur = 0, bits = 0;
+    const emit = code => {
+      cur |= code << bits; bits += codeSize;
+      while (bits >= 8) { out.push(cur & 255); cur >>>= 8; bits -= 8; }
+    };
+    emit(clear);
+    let prefix = px[0];
+    for (let i = 1; i < px.length; i++) {
+      const k = px[i];
+      const key = (prefix << 8) | k;
+      const v = dict.get(key);
+      if (v !== undefined) { prefix = v; continue; }
+      emit(prefix);
+      if (next === 4096) {
+        emit(clear);
+        dict = new Map();
+        next = eoi + 1;
+        codeSize = minSize + 1;
+      } else {
+        if (next >= (1 << codeSize)) codeSize++;
+        dict.set(key, next++);
+      }
+      prefix = k;
+    }
+    emit(prefix);
+    emit(eoi);
+    if (bits > 0) out.push(cur & 255);
+    return out;
+  }
+
+  function frameBytes(q, W, H, delay) {
+    const size = 1 << q.k, minCode = Math.max(2, q.k);
+    const lzw = lzwEncode(minCode, q.indices);
+    const blocks = [];
+    for (let i = 0; i < lzw.length; i += 255) {
+      const len = Math.min(255, lzw.length - i);
+      blocks.push(len);
+      for (let j = 0; j < len; j++) blocks.push(lzw[i + j]);
+    }
+    blocks.push(0);
+    return [
+      Uint8Array.from([0x21, 0xF9, 0x04, 0x04, delay & 255, delay >> 8, 0, 0]),
+      Uint8Array.from([0x2C, 0, 0, 0, 0, W & 255, W >> 8, H & 255, H >> 8, 0x80 | (q.k - 1)]),
+      q.pal.subarray(0, size * 3),
+      Uint8Array.from([minCode]),
+      Uint8Array.from(blocks)
+    ];
+  }
+
+  function seekTo(t) {
+    return new Promise(res => {
+      let done = false;
+      const fin = () => {
+        if (done) return; done = true;
+        video.removeEventListener('seeked', fin);
+        res();
+      };
+      if (Math.abs(video.currentTime - t) < 0.0005) { setTimeout(fin, 30); return; }
+      video.addEventListener('seeked', fin);
+      video.currentTime = t;
+      setTimeout(fin, 3000);
+    });
+  }
+  const yieldUI = () => new Promise(r => setTimeout(r, 0));
+  const fmtSize = b => b > 1048576 ? (b / 1048576).toFixed(2) + ' MB' : Math.round(b / 1024) + ' KB';
+
+  async function makeGif() {
+    if (encoding) { cancelFlag = true; return; }
+    if (!vidReady) return;
+    stopPlay();
+    encoding = true; cancelFlag = false;
+    const btn = $('makeGif');
+    btn.textContent = 'Cancel'; btn.classList.add('danger'); btn.classList.remove('primary');
+    $('progWrap').classList.remove('hidden');
+    $('bar').style.width = '0%';
+    $('result').classList.add('hidden');
+
+    const prevT = video.currentTime;
+    const { W, H } = outDims();
+    const fps = +$('gifFps').value, speed = +$('gifSpeed').value;
+    const maxColors = +$('gifColors').value;
+    const dither = $('gifDither').checked, loop = $('gifLoop').checked;
+    const start = +$('gifStart').value;
+    const n = Math.min(frameCount(), MAX_FRAMES);
+    const step = speed / fps;
+    const delay = Math.max(2, Math.round(100 / fps));
+    const layer = buildLayer(W, H, state());
+    const work = document.createElement('canvas');
+    work.width = W; work.height = H;
+    const wc = work.getContext('2d', { willReadFrequently: true });
+
+    const parts = [];
+    parts.push(new TextEncoder().encode('GIF89a'));
+    parts.push(Uint8Array.from([W & 255, W >> 8, H & 255, H >> 8, 0x70, 0, 0]));
+    if (loop) {
+      parts.push(Uint8Array.from([0x21, 0xFF, 0x0B, ...new TextEncoder().encode('NETSCAPE2.0'), 0x03, 0x01, 0, 0, 0]));
+    }
+
+    try {
+      for (let i = 0; i < n; i++) {
+        if (cancelFlag) break;
+        const t = Math.min(start + i * step, Math.max(0, vidMeta.dur - 0.001));
+        await seekTo(t);
+        wc.drawImage(video, 0, 0, W, H);
+        wc.drawImage(layer, 0, 0);
+        const img = wc.getImageData(0, 0, W, H);
+        const q = quantize(img.data, W, H, maxColors, dither);
+        parts.push(...frameBytes(q, W, H, delay));
+        $('bar').style.width = ((i + 1) / n * 100) + '%';
+        $('gifStatus').textContent = `Frame ${i + 1} of ${n}`;
+        await yieldUI();
+      }
+      if (!cancelFlag) {
+        parts.push(Uint8Array.from([0x3B]));
+        const blob = new Blob(parts, { type: 'image/gif' });
+        if (gifURL) URL.revokeObjectURL(gifURL);
+        gifURL = URL.createObjectURL(blob);
+        $('gifOut').src = gifURL;
+        $('gifDl').href = gifURL;
+        $('gifInfo').textContent = `${W}×${H}px · ${n} frames · ${fmtSize(blob.size)}`;
+        $('result').classList.remove('hidden');
+        $('gifStatus').textContent = 'Done!';
+      } else {
+        $('gifStatus').textContent = 'Cancelled.';
+      }
+    } catch (err) {
+      $('gifStatus').textContent = 'Something went wrong while creating the GIF: ' + err.message;
+    } finally {
+      encoding = false; cancelFlag = false;
+      btn.textContent = 'Create GIF'; btn.classList.remove('danger'); btn.classList.add('primary');
+      setTimeout(() => $('progWrap').classList.add('hidden'), 600);
+      await seekTo(prevT);
+      render(); updateScrub();
+    }
+  }
+  $('makeGif').onclick = makeGif;
+
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => render());
+})();
+</script>
+</body>
+</html>

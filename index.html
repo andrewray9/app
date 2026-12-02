@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+
+<link rel="icon" href="assets\icon.png" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="assets\icon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drew's Tools</title>
+<style>
+  :root{
+    --bg:#f5f5f2;--panel:#ffffff;--text:#1d1d1b;--muted:#6b6b66;--border:#dcdcd5;--accent:#2f5bea;--accent-text:#fff;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{--bg:#161616;--panel:#212121;--text:#ececea;--muted:#9a9a94;--border:#3a3a38;--accent:#6c8cff;--accent-text:#101010;}
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+  .wrap{max-width:900px;margin:0 auto;padding:64px 20px}
+  h1{font-size:36px;margin:0 0 8px;font-weight:700;letter-spacing:-.02em}
+  .sub{color:var(--muted);font-size:16px;margin:0 0 40px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:16px}
+  a.card{display:flex;flex-direction:column;gap:10px;padding:24px;background:var(--panel);border:1px solid var(--border);border-radius:10px;text-decoration:none;color:inherit;transition:.15s; align-items:center;text-align:center;}
+  a.card:hover{border-color:var(--accent);transform:translateY(-2px)}
+  .icon{font-size:48px;line-height:1}
+  .card h2{margin:0;font-size:20px}
+  .card p{margin:0;color:var(--muted);font-size:14px;line-height:1.5}
+  .go{margin-top:auto;padding-top:8px;color:var(--accent);font-weight:600;font-size:14px}
+  footer{margin-top:48px;color:var(--muted);font-size:12px}
+  .icon img{width:48px;height:48px;object-fit:contain;display:block;}
+
+  @media (max-width:600px){
+  .wrap{padding:32px 16px}
+  .grid{grid-template-columns:1fr;justify-content:stretch;gap:12px;}
+  a.card{width:100%;padding:18px;}
+  .card h2{font-size:18px}
+  .card p{font-size:13px;overflow-wrap:anywhere;}h1{font-size:28px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Drew's Tools</h1><br>
+
+  <div class="grid">
+    <a class="card" href="watermark.html">
+      <div class="icon"><img src="assets\thief.png" alt=""></div>
+      <h2>Photo Watermarker</h2>
+    </a>
+
+    <a class="card" href="video-to-gif.html">
+      <div class="icon"><img src="assets\spinny.gif" alt=""></div>
+      <h2>Video to GIF</h2>
+    </a>
+
+    <a class="card" href="qr-code.html">
+      <div class="icon"> <img src="assets\qr.webp" alt="📱"></div>
+      <h2>QR Creator</h2>
+    </a>
+
+    <a class="card" href="meme-generator.html">
+      <div class="icon"> <img src="assets\meme.png" alt="📱"></div>
+      <h2>Meme Gen</h2>
+    </a>
+  </div>
+</div>
+</body>
+</html>
