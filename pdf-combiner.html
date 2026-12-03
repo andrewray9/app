@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF & Image Combiner</title>
+<style>
+  :root{
+    --bg:#f5f5f2;--panel:#ffffff;--text:#1d1d1b;--muted:#6b6b66;--border:#dcdcd5;--accent:#2f5bea;--accent-text:#fff;--danger:#d23b3b;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{--bg:#161616;--panel:#212121;--text:#ececea;--muted:#9a9a94;--border:#3a3a38;--accent:#6c8cff;--accent-text:#101010;--danger:#ff7a7a;}
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);}
+  header{padding:12px 20px;border-bottom:1px solid var(--border);background:var(--panel);display:flex;align-items:center;gap:16px}
+  header h1{margin:0;font-size:18px;font-weight:600}
+  header a{color:var(--accent);text-decoration:none;font-size:14px;font-weight:600}
+  .app{display:grid;grid-template-columns:330px 1fr;gap:16px;padding:16px;max-width:1300px;margin:0 auto}
+  @media (max-width:860px){.app{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px;align-self:start}
+  .panel h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:18px 0 8px;font-weight:600}
+  .panel h2:first-child{margin-top:0}
+  label{display:block;font-size:13px;margin:10px 0 4px}
+  input[type=text],select,input[type=number]{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font-size:14px}
+  .row{display:flex;gap:8px}
+  .row>*{flex:1;min-width:0}
+  .drop{border:2px dashed var(--border);border-radius:10px;padding:18px;text-align:center;font-size:13px;color:var(--muted);cursor:pointer;transition:.15s}
+  .drop.over{border-color:var(--accent);color:var(--accent)}
+  .drop strong{display:block;color:var(--text);margin-bottom:2px}
+  button,.btnlink{font:inherit;font-size:14px;padding:9px 14px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);cursor:pointer;text-decoration:none;display:inline-block}
+  button.primary,.btnlink.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent);font-weight:600}
+  button.danger{background:var(--danger);color:#fff;border-color:var(--danger)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .stage-wrap{display:flex;flex-direction:column;gap:12px;min-width:0}
+  .stage{background:repeating-conic-gradient(#8881 0% 25%, transparent 0% 50%) 50%/20px 20px;
+    border:1px solid var(--border);border-radius:12px;min-height:320px;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:12px}
+  .stage .empty{color:var(--muted);font-size:14px}
+  video{max-width:100%;max-height:65vh;display:block}
+  .check{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:10px}
+  .check label{margin:0}
+  .hidden{display:none !important}
+  .vbar{display:flex;align-items:center;gap:10px}
+  .time{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .timeline{position:relative;flex:1;height:44px;background:var(--panel);border:1px solid var(--border);border-radius:8px;cursor:pointer;touch-action:none;margin:0 8px}
+  .sel{position:absolute;top:0;bottom:0;background:var(--accent);opacity:.25}
+  .handle{position:absolute;top:-3px;bottom:-3px;width:14px;margin-left:-7px;background:var(--accent);border-radius:5px;cursor:ew-resize}
+  .head{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--danger);pointer-events:none}
+  .progress{height:8px;border-radius:99px;background:var(--border);overflow:hidden}
+  .progress>div{height:100%;width:0;background:var(--accent)}
+  .note,.hint{font-size:12px;color:var(--muted)}
+  .note{margin-top:8px}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .result{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+  .result video{max-height:40vh;align-self:flex-start;border-radius:8px}
+  .item{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .item .info{flex:1;min-width:160px;overflow-wrap:anywhere;font-size:14px}
+  .item select{width:auto}
+  .item .hint.err{color:var(--danger)}
+  .list{display:flex;flex-direction:column;gap:10px}
+  .empty{color:var(--muted);font-size:14px;text-align:center;padding:60px 12px;border:1px solid var(--border);border-radius:12px}
+  .item input{width:140px}
+  .item.dragging{opacity:.4}
+  .item{cursor:grab}
+  .item img{width:44px;height:44px;object-fit:cover;border-radius:6px}
+  .badge{width:44px;height:44px;border-radius:6px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html">← Home</a>
+  <h1>PDF & Image Combiner</h1>
+</header>
+
+<div class="app">
+  <aside class="panel">
+    <h2>1 · Files</h2>
+    <div class="drop" id="drop" tabindex="0"><strong>Drop PDFs and images here</strong>PDF, JPG, PNG, WebP — or click to browse</div>
+    <input type="file" id="input" multiple class="hidden" accept="application/pdf,.pdf,image/*">
+    <h2>2 · Image pages</h2>
+    <label for="size">Page size</label>
+    <select id="size"><option value="fit">Match each image</option><option value="letter">US Letter</option><option value="a4">A4</option></select>
+    <label for="margin">Margin (Letter and A4)</label>
+    <select id="margin"><option value="0">None</option><option value="18" selected>Small</option><option value="36">Large</option></select>
+    <h2>3 · Save</h2>
+    <label for="name">File name</label>
+    <input type="text" id="name" value="combined">
+  </aside>
+
+  <main class="stage-wrap">
+    <div class="actions">
+      <button class="primary" id="go" disabled>Combine into PDF</button>
+      <button id="clear" disabled>Clear list</button>
+      <span class="hint" id="status" role="status"></span>
+    </div>
+    <div class="list" id="result"></div>
+    <div class="empty" id="empty">Add files, then drag them or use the arrows to set the order</div>
+    <div class="list" id="list"></div>
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let items = [], busy = false, outURL = null, dragged = null;
+  const fmtSize = b => b > 1048576 ? (b / 1048576).toFixed(2) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+  const isPdf = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+  const status = m => $('status').textContent = m;
+
+  function clearResult() { if (outURL) URL.revokeObjectURL(outURL); outURL = null; $('result').textContent = ''; status(''); }
+  const el = (tag, props) => Object.assign(document.createElement(tag), props);
+
+  function render() {
+    $('empty').classList.toggle('hidden', items.length > 0);
+    $('go').disabled = $('clear').disabled = !items.length || busy;
+    $('list').textContent = '';
+    items.forEach((it, i) => {
+      const row = el('div', { className: 'item', draggable: !busy });
+      const thumb = it.url ? el('img', { src: it.url, alt: '', draggable: false }) : el('div', { className: 'badge', textContent: 'PDF' });
+      const info = el('div', { className: 'info' });
+      info.append(el('div', { textContent: `${i + 1}. ${it.file.name}` }),
+        el('div', { className: 'hint' + (it.error ? ' err' : ''), textContent: it.error || fmtSize(it.file.size) + (it.pages ? ` · ${it.pages} page${it.pages > 1 ? 's' : ''}` : '') }));
+      row.append(thumb, info);
+      if (!it.url) {
+        const range = el('input', { type: 'text', value: it.range, placeholder: 'All pages', title: 'Pages to include, e.g. 1-3, 5', disabled: busy });
+        range.setAttribute('aria-label', 'Pages to include from ' + it.file.name);
+        range.oninput = () => { it.range = range.value; clearResult(); };
+        range.onfocus = () => row.draggable = false;   // allow selecting text
+        range.onblur = () => row.draggable = true;
+        row.append(range);
+      }
+      const button = (text, label, off, fn) => { const b = el('button', { textContent: text, title: label, disabled: off || busy }); b.onclick = fn; row.append(b); };
+      button('↑', 'Move up', i === 0, () => move(i, i - 1));
+      button('↓', 'Move down', i === items.length - 1, () => move(i, i + 1));
+      button('✕', 'Remove', false, () => { if (it.url) URL.revokeObjectURL(it.url); items.splice(i, 1); clearResult(); render(); });
+      row.ondragstart = e => { dragged = it; e.dataTransfer.setData('text/plain', ''); row.classList.add('dragging'); };
+      row.ondragend = () => { dragged = null; row.classList.remove('dragging'); };
+      row.ondragover = e => { if (dragged) e.preventDefault(); };
+      row.ondrop = e => { if (dragged) { e.preventDefault(); e.stopPropagation(); move(items.indexOf(dragged), i); } };
+      $('list').append(row);
+    });
+  }
+  function move(from, to) { items.splice(to, 0, ...items.splice(from, 1)); clearResult(); render(); }
+
+  async function openPdf(file) {
+    if (!window.PDFLib) throw new Error('The PDF library did not load. Connect to the internet and reload.');
+    try { return await PDFLib.PDFDocument.load(await file.arrayBuffer()); }
+    catch (e) { throw new Error(/encrypt/i.test(e.message) ? 'This PDF is password-protected or restricted.' : 'This PDF could not be read.'); }
+  }
+  async function add(list) {
+    if (busy) return;
+    clearResult();
+    for (const file of list) {
+      const pdf = isPdf(file);
+      if (!pdf && !file.type.startsWith('image/')) { status(`Skipped ${file.name}: not a PDF or image.`); continue; }
+      const it = { file, range: '', url: pdf ? null : URL.createObjectURL(file) };
+      items.push(it); render();
+      if (pdf) openPdf(file).then(d => it.pages = d.getPageCount()).catch(e => it.error = e.message).finally(render);
+    }
+  }
+
+  function pageList(text, count) {
+    if (!text.trim()) return [...Array(count).keys()];
+    return text.split(',').flatMap(part => {
+      const m = part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+      const a = m && +m[1], b = m && +(m[2] || m[1]);
+      if (!m || a < 1 || b < a || b > count) throw new Error(`"${part.trim()}" is not a valid page or range (1-${count}).`);
+      return Array.from({ length: b - a + 1 }, (_, i) => a - 1 + i);
+    });
+  }
+
+  async function addImage(doc, it) {
+    const img = new Image(); img.src = it.url;
+    await img.decode().catch(() => { throw new Error('This image could not be read.'); });
+    // Drawing to a canvas applies phone-photo rotation and handles any image type
+    const w0 = img.naturalWidth || 1000, h0 = img.naturalHeight || 1000, k = Math.min(1, 4096 / Math.max(w0, h0));
+    const c = el('canvas', { width: Math.max(1, Math.round(w0 * k)), height: Math.max(1, Math.round(h0 * k)) });
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const jpg = it.file.type === 'image/jpeg';
+    const blob = await new Promise(r => c.toBlob(r, jpg ? 'image/jpeg' : 'image/png', 0.92));
+    if (!blob) throw new Error('This image is too large.');
+    const bytes = await blob.arrayBuffer();
+    const pic = jpg ? await doc.embedJpg(bytes) : await doc.embedPng(bytes);
+    const size = $('size').value;
+    let W = c.width * 0.75, H = c.height * 0.75, m = 0;
+    if (size !== 'fit') {
+      [W, H] = size === 'a4' ? [595.28, 841.89] : [612, 792];
+      if (c.width > c.height) [W, H] = [H, W];
+      m = +$('margin').value;
+    }
+    const s = Math.min((W - 2 * m) / c.width, (H - 2 * m) / c.height);
+    doc.addPage([W, H]).drawImage(pic, { x: (W - c.width * s) / 2, y: (H - c.height * s) / 2, width: c.width * s, height: c.height * s });
+  }
+
+  $('go').onclick = async () => {
+    clearResult(); busy = true; render();
+    let current = '';
+    try {
+      if (!window.PDFLib) throw new Error('The PDF library did not load. Connect to the internet and reload.');
+      const doc = await PDFLib.PDFDocument.create();
+      for (const [i, it] of items.entries()) {
+        current = it.file.name;
+        status(`Adding ${i + 1} of ${items.length}…`);
+        if (it.url) await addImage(doc, it);
+        else {
+          const source = await openPdf(it.file);
+          const pages = await doc.copyPages(source, pageList(it.range, source.getPageCount()));
+          pages.forEach(p => doc.addPage(p));
+        }
+      }
+      current = '';
+      status('Saving…');
+      const blob = new Blob([await doc.save()], { type: 'application/pdf' });
+      const name = ($('name').value.trim().replace(/[\\/:*?"<>|]/g, '-').replace(/\.pdf$/i, '') || 'combined') + '.pdf';
+      outURL = URL.createObjectURL(blob);
+      const row = el('div', { className: 'item' });
+      row.append(el('div', { className: 'info', textContent: `${name} · ${doc.getPageCount()} pages · ${fmtSize(blob.size)}` }),
+        el('a', { className: 'btnlink primary', href: outURL, download: name, textContent: 'Download' }));
+      status('Done!');
+      $('result').append(row);
+    } catch (e) { status((current ? current + ': ' : '') + e.message); }
+    finally { busy = false; render(); }
+  };
+  $('clear').onclick = () => { items.forEach(i => i.url && URL.revokeObjectURL(i.url)); items = []; clearResult(); render(); };
+  $('size').onchange = $('margin').onchange = $('name').oninput = clearResult;
+
+  const drop = $('drop');
+  drop.onclick = () => $('input').click();
+  drop.onkeydown = e => { if (e.key === 'Enter') $('input').click(); };
+  $('input').onchange = () => { add([...$('input').files]); $('input').value = ''; };
+  document.addEventListener('dragover', e => { if (!dragged) { e.preventDefault(); drop.classList.add('over'); } });
+  document.addEventListener('dragleave', e => { if (!e.relatedTarget) drop.classList.remove('over'); });
+  document.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); if (!dragged) add([...e.dataTransfer.files]); });
+})();
+</script>
+</body>
+</html>

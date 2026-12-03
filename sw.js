@@ -1,5 +1,5 @@
 // Bump this version whenever you change any site files so visitors get the update.
-const CACHE = 'drews-tool-v1';
+const CACHE = 'drews-tool-v2';
 
 // Paths are relative to this file, so it works in a GitHub Pages subfolder.
 const PRECACHE = [
@@ -9,10 +9,22 @@ const PRECACHE = [
   './video-to-gif.html',
   './qr-code.html',
   './meme-generator.html',
+  './video-clip-cutter.html',
+  './file-converter.html',
+  './file-compressor.html',
+  './pdf-combiner.html',
   './manifest.webmanifest',
   './assets/icon-192.png',
   './assets/icon-512.png',
+  './assets/icon.png',
   './assets/thief.png',
+  './assets/spinny.gif',
+  './assets/qr.webp',
+  './assets/meme.png',
+  './assets/clip-cutter.png',
+  './assets/file-convert.png',
+  './assets/file-compress.png',
+  './apple-touch-icon.png',
   // QR library used by qr-code.html (cached so the QR tool works offline)
   'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'
 ];
@@ -21,7 +33,8 @@ self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE).then(cache =>
       // allSettled: one missing file won't break the whole install
-      Promise.allSettled(PRECACHE.map(url => cache.add(url)))
+      // 'reload' skips the browser's HTTP cache so a new version gets fresh files
+      Promise.allSettled(PRECACHE.map(url => cache.add(new Request(url, { cache: 'reload' }))))
     ).then(() => self.skipWaiting())
   );
 });
@@ -48,11 +61,13 @@ self.addEventListener('fetch', event => {
     event.respondWith(
       fetch(req)
         .then(res => {
-          const copy = res.clone();
-          caches.open(CACHE).then(c => c.put(req, copy));
+          if (res.ok) {   // don't save error pages over good copies
+            const copy = res.clone();
+            caches.open(CACHE).then(c => c.put(req, copy));
+          }
           return res;
         })
-        .catch(() => caches.match(req).then(hit => hit || caches.match('./index.html')))
+        .catch(() => caches.match(req, { ignoreSearch: true }).then(hit => hit || caches.match('./index.html')))
     );
     return;
   }

@@ -2,11 +2,12 @@
 <html lang="en">
 <head>
 
-<link rel="icon" href="assets\icon.png" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="assets\icon.png">
+<link rel="icon" href="assets/icon.png" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
 <meta charset="utf-8">
+<link rel="manifest" href="manifest.webmanifest">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Drew's Tools</title>
 <style>
@@ -19,51 +20,75 @@
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
   .wrap{max-width:900px;margin:0 auto;padding:64px 20px}
-  h1{font-size:36px;margin:0 0 8px;font-weight:700;letter-spacing:-.02em}
-  .sub{color:var(--muted);font-size:16px;margin:0 0 40px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:16px}
-  a.card{display:flex;flex-direction:column;gap:10px;padding:24px;background:var(--panel);border:1px solid var(--border);border-radius:10px;text-decoration:none;color:inherit;transition:.15s; align-items:center;text-align:center;}
-  a.card:hover{border-color:var(--accent);transform:translateY(-2px)}
-  .icon{font-size:48px;line-height:1}
-  .card h2{margin:0;font-size:20px}
-  .card p{margin:0;color:var(--muted);font-size:14px;line-height:1.5}
-  .go{margin-top:auto;padding-top:8px;color:var(--accent);font-weight:600;font-size:14px}
-  footer{margin-top:48px;color:var(--muted);font-size:12px}
-  .icon img{width:48px;height:48px;object-fit:contain;display:block;}
+  h1{font-size:36px;margin:0 0 40px;font-weight:700;letter-spacing:-.02em;text-align:center}
+  /* Flex wrap keeps cards the same width and centers a short last row */
+  .grid{--cols:4;--gap:16px;display:flex;flex-wrap:wrap;justify-content:center;gap:var(--gap)}
+  a.card{flex:0 0 calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols));min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:150px;padding:20px 12px;background:var(--panel);border:1px solid var(--border);border-radius:10px;text-decoration:none;color:inherit;text-align:center;transition:.15s}
+  a.card:hover,a.card:focus-visible{border-color:var(--accent);transform:translateY(-2px)}
+  .icon{line-height:1}
+  .icon img{width:48px;height:48px;object-fit:contain;display:block}
+  .card h2{margin:0;font-size:18px;line-height:1.3;overflow-wrap:break-word}
 
-  @media (max-width:600px){
-  .wrap{padding:32px 16px}
-  .grid{grid-template-columns:1fr;justify-content:stretch;gap:12px;}
-  a.card{width:100%;padding:18px;}
-  .card h2{font-size:18px}
-  .card p{font-size:13px;overflow-wrap:anywhere;}h1{font-size:28px}}
+  @media (max-width:760px){.grid{--cols:3}}
+  @media (max-width:540px){
+    .wrap{padding:32px 16px}
+    h1{font-size:28px;margin-bottom:24px}
+    .grid{--cols:2;--gap:12px}
+    a.card{min-height:130px;padding:16px 8px}
+    .card h2{font-size:16px}
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>Drew's Tools</h1><br>
+  <h1>Drew's Tools</h1>
 
   <div class="grid">
     <a class="card" href="watermark.html">
-      <div class="icon"><img src="assets\thief.png" alt=""></div>
+      <div class="icon"><img src="assets/thief.png" alt=""></div>
       <h2>Photo Watermarker</h2>
     </a>
 
     <a class="card" href="video-to-gif.html">
-      <div class="icon"><img src="assets\spinny.gif" alt=""></div>
+      <div class="icon"><img src="assets/spinny.gif" alt=""></div>
       <h2>Video to GIF</h2>
     </a>
 
     <a class="card" href="qr-code.html">
-      <div class="icon"> <img src="assets\qr.webp" alt="📱"></div>
+      <div class="icon"><img src="assets/qr.webp" alt=""></div>
       <h2>QR Creator</h2>
     </a>
 
     <a class="card" href="meme-generator.html">
-      <div class="icon"> <img src="assets\meme.png" alt="📱"></div>
+      <div class="icon"><img src="assets/meme.png" alt=""></div>
       <h2>Meme Gen</h2>
+    </a>
+    
+    <a class="card" href="video-clip-cutter.html">
+      <div class="icon"><img src="assets/clip-cutter.png" alt=""></div>
+      <h2>Clip Cutter</h2>
+    </a>
+
+    <a class="card" href="file-converter.html">
+      <div class="icon"><img src="assets/file-convert.png" alt=""></div>
+      <h2>File Converter</h2>
+    </a>
+
+    <a class="card" href="file-compressor.html">
+      <div class="icon"><img src="assets/file-compress.png" alt=""></div>
+      <h2>File Compressor</h2>
+    </a>
+
+    <a class="card" href="pdf-combiner.html">
+      <div class="icon"><img src="assets/pdf-combine.png" alt=""></div>
+      <h2>File Compressor</h2>
     </a>
   </div>
 </div>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
+  }
+</script>
 </body>
 </html>

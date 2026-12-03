@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video Clip Cutter</title>
+<style>
+  :root{
+    --bg:#f5f5f2;--panel:#ffffff;--text:#1d1d1b;--muted:#6b6b66;--border:#dcdcd5;--accent:#2f5bea;--accent-text:#fff;--danger:#d23b3b;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{--bg:#161616;--panel:#212121;--text:#ececea;--muted:#9a9a94;--border:#3a3a38;--accent:#6c8cff;--accent-text:#101010;--danger:#ff7a7a;}
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);}
+  header{padding:12px 20px;border-bottom:1px solid var(--border);background:var(--panel);display:flex;align-items:center;gap:16px}
+  header h1{margin:0;font-size:18px;font-weight:600}
+  header a{color:var(--accent);text-decoration:none;font-size:14px;font-weight:600}
+  .app{display:grid;grid-template-columns:330px 1fr;gap:16px;padding:16px;max-width:1300px;margin:0 auto}
+  @media (max-width:860px){.app{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px;align-self:start}
+  .panel h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:18px 0 8px;font-weight:600}
+  .panel h2:first-child{margin-top:0}
+  label{display:block;font-size:13px;margin:10px 0 4px}
+  input[type=text],select,input[type=number]{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font-size:14px}
+  .row{display:flex;gap:8px}
+  .row>*{flex:1;min-width:0}
+  .drop{border:2px dashed var(--border);border-radius:10px;padding:18px;text-align:center;font-size:13px;color:var(--muted);cursor:pointer;transition:.15s}
+  .drop.over{border-color:var(--accent);color:var(--accent)}
+  .drop strong{display:block;color:var(--text);margin-bottom:2px}
+  button,.btnlink{font:inherit;font-size:14px;padding:9px 14px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);cursor:pointer;text-decoration:none;display:inline-block}
+  button.primary,.btnlink.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent);font-weight:600}
+  button.danger{background:var(--danger);color:#fff;border-color:var(--danger)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .stage-wrap{display:flex;flex-direction:column;gap:12px;min-width:0}
+  .stage{background:repeating-conic-gradient(#8881 0% 25%, transparent 0% 50%) 50%/20px 20px;
+    border:1px solid var(--border);border-radius:12px;min-height:320px;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:12px}
+  .stage .empty{color:var(--muted);font-size:14px}
+  video{max-width:100%;max-height:65vh;display:block}
+  .check{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:10px}
+  .check label{margin:0}
+  .hidden{display:none !important}
+  .vbar{display:flex;align-items:center;gap:10px}
+  .time{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .timeline{position:relative;flex:1;height:44px;background:var(--panel);border:1px solid var(--border);border-radius:8px;cursor:pointer;touch-action:none;margin:0 8px}
+  .sel{position:absolute;top:0;bottom:0;background:var(--accent);opacity:.25}
+  .handle{position:absolute;top:-3px;bottom:-3px;width:14px;margin-left:-7px;background:var(--accent);border-radius:5px;cursor:ew-resize}
+  .head{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--danger);pointer-events:none}
+  .progress{height:8px;border-radius:99px;background:var(--border);overflow:hidden}
+  .progress>div{height:100%;width:0;background:var(--accent)}
+  .note,.hint{font-size:12px;color:var(--muted)}
+  .note{margin-top:8px}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .result{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+  .result video{max-height:40vh;align-self:flex-start;border-radius:8px}
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html">← Home</a>
+  <h1>Video Clip Cutter</h1>
+</header>
+
+<div class="app">
+  <aside class="panel">
+    <h2>1 · Video</h2>
+    <div class="drop" id="drop" tabindex="0">
+      <strong>Drop a video here</strong>MP4, WebM, MOV — or click to browse
+    </div>
+    <input type="file" id="fileInput" accept="video/*" class="hidden">
+
+    <h2>2 · Clip range</h2>
+    <div class="row">
+      <div><label for="start">Start (sec)</label><input type="number" id="start" min="0" step="0.1" value="0"></div>
+      <div><label for="end">End (sec)</label><input type="number" id="end" min="0" step="0.1" value="0"></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="setStart" type="button">Start = here</button>
+      <button id="setEnd" type="button">End = here</button>
+    </div>
+    <div class="note">Shortcuts: <b>Space</b> play/pause, <b>I</b> set start, <b>O</b> set end, <b>← →</b> step 0.1s (Shift: 1s)</div>
+
+    <h2>3 · Output</h2>
+    <label for="name">File name</label>
+    <input type="text" id="name" value="clip">
+    <label for="format">Format</label>
+    <select id="format"></select>
+    <div class="row">
+      <div>
+        <label for="height">Resolution</label>
+        <select id="height">
+          <option value="orig" selected>Original</option>
+          <option value="1080">1080p</option>
+          <option value="720">720p</option>
+          <option value="480">480p</option>
+          <option value="360">360p</option>
+        </select>
+      </div>
+      <div>
+        <label for="quality">Quality</label>
+        <select id="quality">
+          <option value="0.2">High</option>
+          <option value="0.1" selected>Medium</option>
+          <option value="0.05">Small file</option>
+        </select>
+      </div>
+    </div>
+    <div class="check"><input type="checkbox" id="audio" checked><label for="audio">Include audio</label></div>
+    <div class="note" id="estimate">Upload a video to see an estimate.</div>
+  </aside>
+
+  <main class="stage-wrap">
+    <div class="stage" id="stage">
+      <div class="empty" id="empty">Upload a video to get started</div>
+      <video id="vid" class="hidden" playsinline preload="auto"></video>
+    </div>
+
+    <div class="vbar">
+      <button id="playBtn" disabled>▶ Play</button>
+      <div class="timeline" id="timeline">
+        <div class="sel" id="sel"></div>
+        <div class="head" id="head"></div>
+        <div class="handle" id="hStart" title="Clip start"></div>
+        <div class="handle" id="hEnd" title="Clip end"></div>
+      </div>
+      <span class="time" id="timeLbl">0.00 / 0.00</span>
+    </div>
+
+    <div class="actions">
+      <button class="primary" id="cut" disabled>✂ Cut clip</button>
+      <button id="preview" disabled>Preview selection</button>
+      <span class="hint" id="status" role="status"></span>
+    </div>
+    <div class="progress hidden" id="progWrap"><div id="bar"></div></div>
+    <div id="results" class="stage-wrap"></div>
+  </main>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const video = $('vid');
+  let url = null, ready = false, dur = 0, start = 0, end = 0;
+  let stopAt = null, job = null, audio = null;
+
+  /* ---------- Formats this browser can record ---------- */
+  const FORMATS = [
+    ['MP4', 'mp4', 'video/mp4;codecs=avc1.640028,mp4a.40.2'],
+    ['MP4', 'mp4', 'video/mp4'],
+    ['WebM (VP9)', 'webm', 'video/webm;codecs=vp9,opus'],
+    ['WebM (VP8)', 'webm', 'video/webm;codecs=vp8,opus']
+  ];
+  const supported = window.MediaRecorder ? FORMATS.filter(f => MediaRecorder.isTypeSupported(f[2])) : [];
+  const seen = new Set();
+  supported.forEach(([label, ext, mime]) => {
+    if (seen.has(label)) return;
+    seen.add(label);
+    const o = new Option(label, mime);
+    o.dataset.ext = ext;
+    $('format').add(o);
+  });
+  if (!supported.length) $('status').textContent = 'This browser cannot record video. Try a current Chrome, Edge, Firefox or Safari.';
+
+  /* ---------- Loading ---------- */
+  function load(file) {
+    if (job || !file) return;
+    if (!file.type.startsWith('video/')) { $('status').textContent = 'Please choose a video file.'; return; }
+    ready = false; video.pause(); updateUI();
+    if (url) URL.revokeObjectURL(url);
+    url = URL.createObjectURL(file);
+    $('name').value = file.name.replace(/\.[^.]+$/, '') + '-clip';
+    $('status').textContent = 'Loading…';
+    video.src = url;
+  }
+  video.addEventListener('loadeddata', () => {
+    if (!isFinite(video.duration)) { $('status').textContent = 'This video has no known length, so it cannot be trimmed here.'; return; }
+    ready = true; dur = video.duration; start = 0; end = dur;
+    $('status').textContent = '';
+    updateUI();
+  });
+  video.addEventListener('error', () => { $('status').textContent = 'This video could not be loaded. Try an MP4 or WebM file.'; });
+
+  $('drop').onclick = () => $('fileInput').click();
+  $('drop').onkeydown = e => { if (e.key === 'Enter') $('fileInput').click(); };
+  $('fileInput').onchange = () => { load($('fileInput').files[0]); $('fileInput').value = ''; };
+  [$('drop'), $('stage')].forEach(z => {
+    z.addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over'); });
+    z.addEventListener('dragleave', () => $('drop').classList.remove('over'));
+    z.addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('over'); load(e.dataTransfer.files[0]); });
+  });
+
+  /* ---------- UI ---------- */
+  const fmt = t => (t || 0).toFixed(2);
+  const fmtSize = b => b > 1048576 ? (b / 1048576).toFixed(2) + ' MB' : Math.round(b / 1024) + ' KB';
+  function outDims() {
+    const vw = video.videoWidth || 2, vh = video.videoHeight || 2;
+    const sel = $('height').value;
+    const H = sel === 'orig' ? vh : Math.min(+sel, vh);
+    const even = n => Math.max(2, Math.round(n / 2) * 2);   // H.264 needs even sizes
+    return { W: even(H * vw / vh), H: even(H) };
+  }
+  const bitrate = ({ W, H }) => Math.round(Math.max(300000, W * H * 30 * +$('quality').value));
+
+  function updateUI() {
+    $('empty').classList.toggle('hidden', ready);
+    video.classList.toggle('hidden', !ready);
+    ['playBtn', 'preview', 'setStart', 'setEnd', 'start', 'end'].forEach(i => $(i).disabled = !ready || !!job);
+    ['name', 'format', 'height', 'quality', 'audio'].forEach(i => $(i).disabled = !!job);
+    $('cut').disabled = !ready || !supported.length;
+    $('start').value = +start.toFixed(2);
+    $('end').value = +end.toFixed(2);
+    const pct = t => (dur ? t / dur * 100 : 0) + '%';
+    $('hStart').style.left = pct(start);
+    $('hEnd').style.left = pct(end);
+    $('sel').style.left = pct(start);
+    $('sel').style.width = pct(end - start);
+    if (ready) {
+      const d = outDims(), len = end - start;
+      const bytes = len * (bitrate(d) + ($('audio').checked ? 128000 : 0)) / 8;
+      $('estimate').textContent = `${fmt(len)}s clip · ${d.W}×${d.H}px · roughly ${fmtSize(bytes)} · takes about ${Math.ceil(len)}s to export`;
+    }
+    updateHead();
+  }
+  function updateHead() {
+    $('head').style.left = (dur ? video.currentTime / dur * 100 : 0) + '%';
+    $('timeLbl').textContent = fmt(video.currentTime) + ' / ' + fmt(dur);
+  }
+  function setRange(which, t) {
+    if (!ready || job || !isFinite(t)) return;
+    const gap = Math.min(0.1, dur);
+    t = Math.max(0, Math.min(t, dur));
+    if (which === 'start') { start = Math.min(t, dur - gap); if (end < start + gap) end = start + gap; }
+    else { end = Math.max(t, gap); if (start > end - gap) start = end - gap; }
+    stopAt = null;
+    updateUI();
+  }
+  $('start').onchange = () => setRange('start', parseFloat($('start').value));
+  $('end').onchange = () => setRange('end', parseFloat($('end').value));
+  $('setStart').onclick = () => setRange('start', video.currentTime);
+  $('setEnd').onclick = () => setRange('end', video.currentTime);
+  ['height', 'quality', 'audio'].forEach(i => $(i).onchange = updateUI);
+
+  /* ---------- Timeline ---------- */
+  let drag = null;
+  const timeAt = e => {
+    const r = $('timeline').getBoundingClientRect();
+    return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * dur;
+  };
+  function moveTo(e) {
+    const t = timeAt(e);
+    if (drag !== 'head') setRange(drag, t);
+    stopAt = null;
+    video.currentTime = drag === 'start' ? start : drag === 'end' ? end : t;
+  }
+  $('timeline').addEventListener('pointerdown', e => {
+    if (!ready || job) return;
+    drag = e.target === $('hStart') ? 'start' : e.target === $('hEnd') ? 'end' : 'head';
+    $('timeline').setPointerCapture(e.pointerId);
+    video.pause(); moveTo(e);
+  });
+  $('timeline').addEventListener('pointermove', e => { if (drag) moveTo(e); });
+  ['pointerup', 'pointercancel'].forEach(n => $('timeline').addEventListener(n, () => drag = null));
+
+  /* ---------- Playback ---------- */
+  function toggle() {
+    if (!ready || job) return;
+    stopAt = null;
+    video.paused ? video.play() : video.pause();
+  }
+  $('playBtn').onclick = toggle;
+  video.onclick = toggle;
+  $('preview').onclick = () => { video.currentTime = start; stopAt = end; video.play(); };
+  video.addEventListener('play', () => { $('playBtn').textContent = '⏸ Pause'; requestAnimationFrame(watch); });
+  video.addEventListener('pause', () => $('playBtn').textContent = '▶ Play');
+  video.addEventListener('timeupdate', updateHead);
+  video.addEventListener('seeked', updateHead);
+  function watch() {
+    if (video.paused) return;
+    if (stopAt !== null && video.currentTime >= stopAt) { video.pause(); stopAt = null; }
+    updateHead();
+    requestAnimationFrame(watch);
+  }
+
+  document.addEventListener('keydown', e => {
+    if (!ready || job || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,select,button,a')) return;
+    const k = e.key.toLowerCase();
+    if (k === ' ') toggle();
+    else if (k === 'i') setRange('start', video.currentTime);
+    else if (k === 'o') setRange('end', video.currentTime);
+    else if (k === 'arrowleft' || k === 'arrowright') video.currentTime += (k === 'arrowleft' ? -1 : 1) * (e.shiftKey ? 1 : 0.1);
+    else return;
+    e.preventDefault();
+  });
+
+  /* ---------- Cutting ---------- */
+  // Audio is routed through Web Audio so it can be recorded without playing aloud.
+  function getAudio() {
+    if (audio) return audio;
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const src = ac.createMediaElementSource(video);
+    const speakers = ac.createGain(), dest = ac.createMediaStreamDestination();
+    src.connect(speakers).connect(ac.destination);
+    src.connect(dest);
+    return audio = { ac, speakers, dest };
+  }
+  function seek(t) {
+    return new Promise(res => {
+      if (Math.abs(video.currentTime - t) < 0.001 && !video.seeking) return res();
+      video.addEventListener('seeked', () => res(), { once: true });
+      video.currentTime = t;
+    });
+  }
+
+  async function cut() {
+    if (job) { job.finish('Cancelled.'); return; }
+    if (!ready) return;
+    video.pause(); stopAt = null;
+    const j = job = { error: null, finish(msg) { this.error = this.error || msg; } };
+    const btn = $('cut');
+    btn.textContent = 'Cancel'; btn.classList.replace('primary', 'danger');
+    $('progWrap').classList.remove('hidden'); $('bar').style.width = '0%';
+    $('status').textContent = 'Preparing…';
+    updateUI();
+
+    const from = start, to = end, prev = video.currentTime;
+    const opt = $('format').selectedOptions[0], mime = opt.value, ext = opt.dataset.ext;
+    const d = outDims();
+    const canvas = document.createElement('canvas');
+    canvas.width = d.W; canvas.height = d.H;
+    const ctx = canvas.getContext('2d');
+    let stream = null, rec = null;
+    const onHide = () => { if (document.hidden) j.finish('Stopped: keep this tab visible while exporting.'); };
+    document.addEventListener('visibilitychange', onHide);
+
+    try {
+      let a = null;
+      if ($('audio').checked) {
+        a = getAudio();
+        await a.ac.resume();
+      }
+      if (audio) { audio.speakers.gain.value = 0; await audio.ac.resume(); }
+      else video.muted = true;
+      await seek(from);
+      ctx.drawImage(video, 0, 0, d.W, d.H);
+      stream = canvas.captureStream(30);
+      const tracks = [...stream.getVideoTracks(), ...(a ? a.dest.stream.getAudioTracks() : [])];
+      rec = new MediaRecorder(new MediaStream(tracks), { mimeType: mime, videoBitsPerSecond: bitrate(d), audioBitsPerSecond: 128000 });
+      const chunks = [];
+      rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+      rec.onerror = () => j.finish('The recorder failed. Try another format or a lower resolution.');
+      const stopped = new Promise(r => rec.onstop = r);
+
+      await video.play();
+      rec.start(500);
+      $('status').textContent = 'Cutting… keep this tab visible.';
+      await new Promise(done => {
+        const frame = () => {
+          if (j.error || video.currentTime >= to || video.ended) return done();
+          // Don't record frozen frames while the video is buffering
+          if (video.readyState < 3 && rec.state === 'recording') rec.pause();
+          else if (video.readyState >= 3 && rec.state === 'paused') rec.resume();
+          ctx.drawImage(video, 0, 0, d.W, d.H);
+          $('bar').style.width = Math.min(100, (video.currentTime - from) / (to - from) * 100) + '%';
+          requestAnimationFrame(frame);
+        };
+        frame();
+        // Animation frames stop in hidden tabs, so check for cancellation separately
+        const guard = setInterval(() => { if (j.error || job !== j) { clearInterval(guard); done(); } }, 200);
+      });
+      video.pause();
+      rec.stop();
+      await stopped;
+      if (j.error) $('status').textContent = j.error;
+      else {
+        addResult(new Blob(chunks, { type: mime.split(';')[0] }), ext, from, to);
+        $('status').textContent = 'Done!';
+      }
+    } catch (err) {
+      $('status').textContent = 'Something went wrong while cutting: ' + err.message;
+    } finally {
+      document.removeEventListener('visibilitychange', onHide);
+      video.pause();
+      if (rec && rec.state !== 'inactive') rec.stop();
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      if (audio) audio.speakers.gain.value = 1;
+      video.muted = false;
+      await seek(prev);
+      job = null;
+      btn.textContent = '✂ Cut clip'; btn.classList.replace('danger', 'primary');
+      $('progWrap').classList.add('hidden');
+      updateUI();
+    }
+  }
+  $('cut').onclick = cut;
+
+  function addResult(blob, ext, from, to) {
+    const link = URL.createObjectURL(blob);
+    const file = ($('name').value.trim().replace(/[\\/:*?"<>|]/g, '-') || 'clip') + '.' + ext;
+    const box = document.createElement('div');
+    box.className = 'result';
+    box.innerHTML = '<video controls playsinline></video><div class="actions"><a class="btnlink primary">Download</a><button type="button">Remove</button><span class="hint"></span></div>';
+    box.querySelector('video').src = link;
+    const a = box.querySelector('a');
+    a.href = link; a.download = file;
+    box.querySelector('.hint').textContent = `${file} · ${fmt(from)}s–${fmt(to)}s · ${fmtSize(blob.size)}`;
+    box.querySelector('button').onclick = () => { URL.revokeObjectURL(link); box.remove(); };
+    $('results').prepend(box);
+  }
+
+  updateUI();
+})();
+</script>
+</body>
+</html>
